@@ -4,11 +4,12 @@ package de.ait.myliferando.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -19,9 +20,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter)
             throws Exception {
         http.csrf(csrf -> csrf.disable());
+
         http.authorizeHttpRequests(auth
                 -> auth.requestMatchers("/auth/**")
                 .permitAll()
@@ -56,7 +58,7 @@ public class SecurityConfig {
                 .hasRole("DISPATCHER")
                 .requestMatchers(HttpMethod.PUT, "/clients/*")
                 .hasRole("DISPATCHER")
-                .requestMatchers(HttpMethod.DELETE,"/clients/*")
+                .requestMatchers(HttpMethod.DELETE, "/clients/*")
                 .hasRole("DISPATCHER")
                 .requestMatchers(HttpMethod.POST, "/orders")
                 .hasAnyRole("CLIENT", "DISPATCHER")
@@ -64,7 +66,15 @@ public class SecurityConfig {
                 .hasRole("DISPATCHER")
                 .anyRequest()
                 .authenticated());
-        http.httpBasic(Customizer.withDefaults());
+        http.sessionManagement(session
+                -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+        http.exceptionHandling(e -> e.authenticationEntryPoint((
+
+                request,
+                response,
+                authException) -> response.sendError(401)));
+
         return http.build();
     }
 }
