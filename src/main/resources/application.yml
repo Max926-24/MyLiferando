@@ -22,3 +22,8 @@ jwt:
   # Учебный ключ для подписи токенов (не короче 32 символов). На настоящем сервере его хранят вне кода и в git не кладут.
   secret: myliferando-learning-secret-key-change-me-0123456789
   expiration-minutes: 60
+
+cors:
+  # Адреса сайтов, которым браузер разрешено обращаться к нашему серверу (через запятую).
+  # Для локальной разработки: React/Next (3000), Vite (5173), Angular (4200).
+  allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:4200
