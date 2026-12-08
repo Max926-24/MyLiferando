@@ -45,7 +45,8 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable());
 
         http.authorizeHttpRequests(auth
-                -> auth.requestMatchers("/auth/**")
+                -> auth.requestMatchers("/auth/**",
+                        "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                 .permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/orders/*/assign/*")
                 .hasRole("DISPATCHER")
