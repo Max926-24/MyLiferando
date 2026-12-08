@@ -4,11 +4,18 @@ import de.ait.myliferando.config.JwtAuthFilter;
 import de.ait.myliferando.config.SecurityConfig;
 import de.ait.myliferando.service.JwtService;
 import de.ait.myliferando.service.interfaces.*;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest
 @Import({SecurityConfig.class, JwtAuthFilter.class, JwtService.class})
@@ -32,5 +39,112 @@ public class AccessRulesTest {
         return "Bearer " + jwtService.generateToken("someUser", role);
     }
 
+    @Test
+    void getCouriers_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/couriers"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void getOrders_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/orders"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void postCouriers_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/couriers")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void getCouriers_withGarbageToken_returns401() throws Exception {
+        mockMvc.perform(get("/couriers").header("Authorization", "Bearer abc.def.ghi"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void getCouriers_asCouriers_returns403() throws Exception {
+        mockMvc.perform(get("/couriers")
+                        .header("Authorization", tokenFor("COURIER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getCouriers_asClient_returns403() throws Exception {
+        mockMvc.perform(get("/couriers")
+                        .header("Authorization", tokenFor("CLIENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deleteCouriers_asClient_returns403() throws Exception {
+        mockMvc.perform(delete("/couriers/1")
+                        .header("Authorization", tokenFor("CLIENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void postOrders_asCourier_returns403() throws Exception {
+        mockMvc.perform(post("/orders")
+                        .header("Authorization", tokenFor("COURIER"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void pickUpOrder_asClient_returns403() throws Exception {
+        mockMvc.perform(patch("/orders/1/pick-up")
+                        .header("Authorization", tokenFor("CLIENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getCouriers_asDispatcher_isAllowed() throws Exception {
+        mockMvc.perform(get("/couriers")
+                        .header("Authorization", tokenFor("DISPATCHER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void getCouriersMe_asCourier_isAllowed() throws Exception {
+        mockMvc.perform(get("/couriers/me")
+                        .header("Authorization", tokenFor("COURIER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void getClientsMe_asClient_isAllowed() throws Exception {
+        mockMvc.perform(get("/clients/me")
+                        .header("Authorization", tokenFor("CLIENT")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void deleteCourier_asDispatcher_isAllowed() throws Exception {
+        mockMvc.perform(delete("/couriers/1")
+                        .header("Authorization", tokenFor("DISPATCHER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void login_withoutToken_isNotUnauthorized() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void apiDocs_withoutToken_isNotBlocked() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
 
 }
