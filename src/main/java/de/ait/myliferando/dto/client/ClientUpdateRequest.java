@@ -2,33 +2,41 @@ package de.ait.myliferando.dto.client;
 
 import de.ait.myliferando.domain.enums.ClientType;
 import de.ait.myliferando.domain.enums.LegalType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 public class ClientUpdateRequest {
     @NotBlank
     @Size(max = 255)
+    @Schema(description = "Имя клиента", example = "pizza_roma")
     private String name;
 
     @NotBlank
     @Size(max = 255)
+    @Schema(description = "Адрес ", example = "ул.Ленина 16")
     private String address;
 
     @NotBlank
     @Email
     @Size(max = 255)
+    @Schema(description = "Эл.почта ", example = "max.mustermann@gmail.com")
     private String email;
 
     @NotBlank
     @Size(max = 20)
+    @Schema(description = "Телефон,до 20 символов", example = "+78902564536")
     private String phone;
 
     @NotNull
+    @Schema(description = "Тип заведения", example = "RESTAURANT")
     private ClientType clientType;
 
     @NotNull
+    @Schema(description = "Правовая форма", example = "LEGAL_ENTITY")
     private LegalType legalType;
 
     @Pattern(regexp = "\\d{10}|\\d{12}")
+    @Schema(description = "ИНН: 10 или 12 цифр, можно не указывать", example = "7707083893")
     private String inn;
 
     public ClientUpdateRequest() {

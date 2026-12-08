@@ -2,9 +2,11 @@ package de.ait.myliferando.dto.client;
 
 import de.ait.myliferando.domain.enums.ClientType;
 import de.ait.myliferando.domain.enums.LegalType;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 
 public class ClientResponse {
+
 
     private Long id;
     private String name;
