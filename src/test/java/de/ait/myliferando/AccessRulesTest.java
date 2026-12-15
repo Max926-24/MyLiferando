@@ -34,6 +34,10 @@ public class AccessRulesTest {
     private OrderService orderService;
     @MockitoBean
     private UserService userService;
+    @MockitoBean
+    private ProductService productService;
+    @MockitoBean
+    private CatalogService catalogService;
 
     private String tokenFor(String role) {
         return "Bearer " + jwtService.generateToken("someUser", role);
@@ -143,6 +147,42 @@ public class AccessRulesTest {
     @Test
     void apiDocs_withoutToken_isNotBlocked() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void getProducts_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void postProducts_asCourier_returns403() throws Exception {
+        mockMvc.perform(post("/products")
+                        .header("Authorization", tokenFor("COURIER"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getProducts_asClient_isAllowed() throws Exception {
+        mockMvc.perform(get("/products")
+                        .header("Authorization", tokenFor("CLIENT")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void getCatalogPartners_withoutToken_isAllowed() throws Exception {
+        mockMvc.perform(get("/catalog/partners"))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void getCatalogMenu_withoutToken_isAllowed() throws Exception {
+        mockMvc.perform(get("/catalog/partners/1/products"))
                 .andExpect(result -> assertThat(result.getResponse()
                         .getStatus()).isNotIn(401, 403));
     }

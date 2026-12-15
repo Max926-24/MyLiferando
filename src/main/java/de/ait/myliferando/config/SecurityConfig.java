@@ -55,8 +55,12 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable());
 
         http.authorizeHttpRequests(auth
-                -> auth.requestMatchers("/auth/**",
+                // /error открыта: через неё Spring отдаёт 403 и 404; если её закрыть, любой 403 превращается в 401
+                -> auth.requestMatchers("/auth/**", "/error",
                         "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
+                .permitAll()
+                // каталог смотрят без входа, как в приложениях доставки
+                .requestMatchers(HttpMethod.GET, "/catalog/**")
                 .permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/orders/*/assign/*")
                 .hasRole("DISPATCHER")
@@ -95,6 +99,8 @@ public class SecurityConfig {
                 .hasAnyRole("CLIENT", "DISPATCHER")
                 .requestMatchers(HttpMethod.POST, "/users")
                 .hasRole("DISPATCHER")
+                .requestMatchers("/products", "/products/*")
+                .hasRole("CLIENT")
                 .anyRequest()
                 .authenticated());
         http.sessionManagement(session
