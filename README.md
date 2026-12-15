@@ -1,272 +1,209 @@
-# MyLiferando
+ла# MoyaDostavka (МояДоставка)
 
-Бэкенд сервиса доставки, по мотивам Lieferando. Заведения (рестораны, магазины, аптеки) создают заказы, диспетчер назначает на них курьеров, курьер забирает заказ и доставляет получателю.
+Backend for a food and goods delivery platform for the Russian market. Partner businesses (restaurants, shops, pharmacies and others) receive orders, a dispatcher assigns couriers, and couriers pick up orders and deliver them to the recipient.
 
-Учебный проект на Spring Boot. Рассчитан на работу в России: клиенты идентифицируются по ИНН.
+> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests. Next: product catalog, customer ordering and online payments (see [Roadmap](#roadmap)).
 
-> **Статус:** в разработке. Готовы REST API, сервисы с правилами статусов, обработка ошибок, миграции базы, вход по токену (JWT), роли и разграничение доступа к своим и чужим данным, документация Swagger, CORS, тесты сервисов и тесты правил доступа.
-
-## Стек
+## Tech stack
 
 - Java 17
 - Spring Boot 4 (Web MVC, Data JPA, Validation, Security)
-- JWT (библиотека jjwt) для входа по токену
-- MapStruct (преобразование сущностей в DTO и обратно)
-- PostgreSQL 16 в Docker
-- Flyway (миграции базы)
-- Maven (через `mvnw`, ставить Maven не нужно)
+- JWT (jjwt) for token-based authentication
+- MapStruct for entity ↔ DTO mapping
+- PostgreSQL 16 in Docker
+- Flyway for database migrations
+- Maven (via the `mvnw` wrapper, no local Maven install needed)
 
-## Быстрый старт
+## Getting started
 
-Нужны **Java 17+** и **Docker**.
+Requirements: **Java 17+** and **Docker**.
 
-1. Клонировать репозиторий:
+1. Clone the repository:
    ```bash
-   git clone https://github.com/Max926-24/MyLiferando.git
-   cd MyLiferando
+   git clone https://github.com/Max926-24/MoyaDostavka.git
+   cd MoyaDostavka
    ```
-2. Запустить базу данных:
+2. Start the database:
    ```bash
    docker compose up -d
    ```
-   PostgreSQL поднимется на порту **5433** (база `myliferando`, пользователь и пароль `postgres`).
-3. Запустить приложение:
+   PostgreSQL runs on port **5433** (database `moyadostavka`, user and password `postgres`).
+3. Run the application:
    ```bash
    ./mvnw spring-boot:run
    ```
-   Приложение стартует на http://localhost:8080. Таблицы при первом запуске создаст Flyway по миграциям из `src/main/resources/db/migration`.
-4. Запустить тесты (база должна быть запущена):
+   The app starts at http://localhost:8080. On first start, Flyway creates the tables from the migrations in `src/main/resources/db/migration`.
+4. Run the tests (the database must be running):
    ```bash
    ./mvnw test
    ```
 
-Пересоздать базу с нуля (все данные удалятся):
+Recreate the database from scratch (all data will be lost):
 ```bash
 docker compose down -v && docker compose up -d
 ```
 
-## Вход и роли
+## Authentication and roles
 
-Почти все запросы требуют входа по **токену (JWT)**:
+Almost every request requires a **JWT token**:
 
-1. Один раз отправить логин и пароль: `POST /auth/login` с телом `{"username": "...", "password": "..."}`. В ответе приходит `{"token": "..."}`.
-2. С каждым следующим запросом передавать заголовок `Authorization: Bearer <токен>` (в Postman вкладка Authorization → Bearer Token).
+1. Log in once: `POST /auth/login` with body `{"username": "...", "password": "..."}`. The response contains `{"token": "..."}`.
+2. Send the header `Authorization: Bearer <token>` with every following request.
 
-Токен живёт 60 минут (настройка `jwt.expiration-minutes` в `application.yml`), потом нужно войти снова. Ключ подписи токенов лежит в `jwt.secret` в том же файле; это учебное значение, на настоящем сервере его хранят вне кода. Пароли хранятся в базе только в виде хеша BCrypt.
+A token is valid for 60 minutes (`jwt.expiration-minutes` in `application.yml`). The signing key is `jwt.secret` in the same file; it is a development value and must be kept outside the code in production. Passwords are stored only as BCrypt hashes.
 
-Без токена или с неверным токеном ответ `401`. Если вход выполнен, но роль не подходит, ответ `403`.
+No token or an invalid token returns `401`. A valid token with the wrong role returns `403`.
 
-| Роль | Кто это | Что может |
+| Role | Who | Permissions |
 |---|---|---|
-| `DISPATCHER` | диспетчер | заводит сотрудников, заведения и курьеров, назначает курьеров на заказы, оформляет и отменяет любые заказы, видит все заказы |
-| `COURIER` | курьер | начинает и заканчивает свою смену, забирает и доставляет назначенные ему заказы, видит только их |
-| `CLIENT` | заведение | оформляет и отменяет заказы своего заведения, видит только их |
+| `DISPATCHER` | dispatcher | creates staff, partners and couriers, assigns couriers to orders, creates and cancels any order, sees all orders |
+| `COURIER` | courier | starts and ends own shift, picks up and delivers orders assigned to them, sees only those |
+| `CLIENT` | partner business | creates and cancels orders of its own business, sees only those |
 
-### Откуда берутся пользователи
+### Where users come from
 
-- **Первый диспетчер** создаётся миграцией `V5__add_first_dispatcher.sql`: логин `admin`, пароль указан в комментарии в этом файле. Это учебные данные для локальной базы; на настоящем сервере пароль нужно сменить.
-- **С улицы** можно зарегистрироваться только как `CLIENT`: `POST /auth/register`. Роль в запросе не указывается, а присланная игнорируется.
-- **Курьеров и диспетчеров** заводит диспетчер: `POST /users`.
+- **The first dispatcher** is created by migration `V5__add_first_dispatcher.sql`: username `admin`, the password is in a comment in that file. Development data only; change the password on a real server.
+- **Self-registration** is possible only as `CLIENT`: `POST /auth/register`. The role is not part of the request; if sent, it is ignored.
+- **Couriers and dispatchers** are created by a dispatcher: `POST /users`.
 
-### Пользователь и его карточка
+### User vs. profile
 
-Пользователь (`users`) — это только логин, пароль и роль. Заведение (`client`) и курьер (`courier`) — отдельные записи, к которым пользователь привязывается при создании: диспетчер указывает в запросе `username`. По этой связи система отличает свои данные от чужих.
+A user (`users`) is only a login, password and role. A partner (`client`) and a courier (`courier`) are separate records linked to a user on creation (the dispatcher passes `username` in the request). This link is how the system tells own data from others'.
 
-Типичный порядок для нового курьера:
+Typical flow for a new courier:
 
-1. диспетчер создаёт пользователя с ролью `COURIER` — `POST /users`;
-2. диспетчер создаёт курьера и указывает логин этого пользователя — `POST /couriers`;
-3. курьер входит под своим логином и начинает смену.
+1. The dispatcher creates a user with role `COURIER` — `POST /users`.
+2. The dispatcher creates the courier with that username — `POST /couriers`.
+3. The courier logs in and starts a shift.
 
-Для заведения порядок такой же, только пользователь с ролью `CLIENT` может зарегистрироваться сам.
+Partners follow the same flow, except a `CLIENT` user can register on their own.
 
 ## API
 
-### Пользователи
+### Users
 
-| Запрос | Кто может | Что делает |
+| Request | Allowed for | Description |
 |---|---|---|
-| `POST /auth/register` | все, без входа | регистрация с ролью `CLIENT` |
-| `POST /auth/login` | все, без входа | вход: логин и пароль в обмен на токен |
-| `POST /users` | `DISPATCHER` | создать пользователя с любой ролью |
-| `GET /users/me` | любой вошедший | кто я: номер, логин, роль |
+| `POST /auth/register` | anyone, no login | register with role `CLIENT` |
+| `POST /auth/login` | anyone, no login | exchange username and password for a token |
+| `POST /users` | `DISPATCHER` | create a user with any role |
+| `GET /users/me` | any logged-in user | who am I: id, username, role |
 
-Пароль: от 10 до 30 символов.
+Password length: 10 to 30 characters.
 
-### Заведения и курьеры
+### Partners and couriers
 
-| Запрос | Кто может | Что делает |
+| Request | Allowed for | Description |
 |---|---|---|
-| `POST /clients` | `DISPATCHER` | создать заведение и привязать к пользователю |
-| `GET /clients` | `DISPATCHER` | список заведений |
-| `GET /clients/{id}` | `DISPATCHER` | одно заведение |
-| `GET /clients/me` | `CLIENT` | моё заведение |
-| `PUT /clients/{id}` | `DISPATCHER` | изменить заведение (email и ИНН не должны быть у другого) |
-| `DELETE /clients/{id}` | `DISPATCHER` | удалить заведение; `409`, если у него есть заказы |
-| `POST /couriers` | `DISPATCHER` | создать курьера и привязать к пользователю |
-| `GET /couriers` | `DISPATCHER` | список курьеров |
-| `GET /couriers/{id}` | `DISPATCHER` | один курьер |
-| `GET /couriers/me` | `COURIER` | моя карточка курьера |
-| `PUT /couriers/{id}` | `DISPATCHER` | изменить курьера (телефон не должен быть у другого) |
-| `DELETE /couriers/{id}` | `DISPATCHER` | удалить курьера; `409`, если у него есть заказы |
-| `PATCH /couriers/{id}/start-shift` | `COURIER`, только сам | начать смену |
-| `PATCH /couriers/{id}/end-shift` | `COURIER`, только сам | закончить смену |
+| `POST /clients` | `DISPATCHER` | create a partner and link it to a user |
+| `GET /clients` | `DISPATCHER` | list partners |
+| `GET /clients/{id}` | `DISPATCHER` | get one partner |
+| `GET /clients/me` | `CLIENT` | my business |
+| `PUT /clients/{id}` | `DISPATCHER` | update a partner (email and INN must be unique) |
+| `DELETE /clients/{id}` | `DISPATCHER` | delete a partner; `409` if it has orders |
+| `POST /couriers` | `DISPATCHER` | create a courier and link it to a user |
+| `GET /couriers` | `DISPATCHER` | list couriers |
+| `GET /couriers/{id}` | `DISPATCHER` | get one courier |
+| `GET /couriers/me` | `COURIER` | my courier profile |
+| `PUT /couriers/{id}` | `DISPATCHER` | update a courier (phone must be unique) |
+| `DELETE /couriers/{id}` | `DISPATCHER` | delete a courier; `409` if they have orders |
+| `PATCH /couriers/{id}/start-shift` | `COURIER`, self only | start shift |
+| `PATCH /couriers/{id}/end-shift` | `COURIER`, self only | end shift |
 
-### Заказы
+### Orders
 
-| Запрос | Кто может | Что делает |
+| Request | Allowed for | Description |
 |---|---|---|
-| `POST /orders` | `CLIENT` для своего заведения, `DISPATCHER` для любого | оформить заказ |
-| `GET /orders` | любой вошедший | диспетчер видит все заказы, заведение свои, курьер назначенные ему |
-| `GET /orders/{id}` | любой вошедший, только свой заказ | один заказ; диспетчер видит любой |
-| `PATCH /orders/{orderId}/assign/{courierId}` | `DISPATCHER` | назначить курьера |
-| `PATCH /orders/{id}/pick-up` | `COURIER`, только назначенный | забрать заказ |
-| `PATCH /orders/{id}/deliver` | `COURIER`, только назначенный | доставить заказ |
-| `PATCH /orders/{id}/cancel` | `CLIENT` свой, `DISPATCHER` любой | отменить заказ |
+| `POST /orders` | `CLIENT` for own business, `DISPATCHER` for any | create an order |
+| `GET /orders` | any logged-in user | dispatcher sees all, partner sees own, courier sees assigned |
+| `GET /orders/{id}` | any logged-in user, own orders only | get one order; dispatcher sees any |
+| `PATCH /orders/{orderId}/assign/{courierId}` | `DISPATCHER` | assign a courier |
+| `PATCH /orders/{id}/pick-up` | `COURIER`, assigned only | pick up the order |
+| `PATCH /orders/{id}/deliver` | `COURIER`, assigned only | deliver the order |
+| `PATCH /orders/{id}/cancel` | `CLIENT` own, `DISPATCHER` any | cancel the order |
 
-### Коды ответов
+### Response codes
 
-| Код | Когда |
+| Code | When |
 |---|---|
-| `200`, `201` | успех; `201` при создании |
-| `400` | запрос не прошёл проверку полей |
-| `401` | не указаны или неверны логин и пароль |
-| `403` | вход выполнен, но действие запрещено: не та роль или чужие данные |
-| `404` | запись не найдена |
-| `409` | конфликт: такая запись уже есть или действие невозможно в текущем статусе |
+| `200`, `201` | success; `201` on creation |
+| `400` | request validation failed |
+| `401` | missing or invalid credentials / token |
+| `403` | logged in, but not allowed: wrong role or someone else's data |
+| `404` | record not found |
+| `409` | conflict: record already exists or action not possible in the current status |
 
-## Документация API (Swagger)
+## API documentation (Swagger)
 
-Все запросы описаны на странице Swagger UI: http://localhost:8080/swagger-ui.html (пока приложение запущено). Описание в машинном виде: http://localhost:8080/v3/api-docs.
+While the app is running, all endpoints are described at http://localhost:8080/swagger-ui.html; the machine-readable spec is at http://localhost:8080/v3/api-docs.
 
-Запросы разбиты на разделы (вход, заведения, курьеры, заказы, пользователи). У каждого запроса есть короткая подпись, у полей тела запроса есть описание и пример значения, так что тело можно отправить прямо из примера.
+To try requests:
 
-Как пробовать запросы:
+1. Open `POST /auth/login`, click "Try it out", enter username and password, "Execute", copy `token` from the response.
+2. Click **Authorize** at the top of the page, paste the token (without the word `Bearer`), "Authorize".
+3. All requests on the page are now sent with the token.
 
-1. Раскрыть `POST /auth/login`, нажать «Try it out», ввести логин и пароль, «Execute», скопировать значение `token` из ответа.
-2. Нажать кнопку **Authorize** вверху страницы, вставить токен (без слова `Bearer`), «Authorize».
-3. Любой запрос на странице теперь отправляется с токеном.
-
-Сама страница открыта без входа, а запросы под ней требуют токен, как и везде. В боевой версии страницу обычно закрывают.
+The Swagger page itself is public; the endpoints still require a token. In production it is usually closed.
 
 ## CORS
 
-Браузер разрешает сайту обращаться к API только с адресов из настройки `cors.allowed-origins` в `application.yml` (по умолчанию локальные порты 3000, 5173 и 4200). Для боевого сайта его адрес нужно добавить в этот список.
+Browsers may call the API only from origins listed in `cors.allowed-origins` in `application.yml` (by default local ports 3000, 5173 and 4200). Add the production site's address to this list.
 
-## Модель данных
+## Data model
 
 ```
-Client (заведение) 1 ──── * Order (заказ) * ──── 0..1 Courier (курьер)
-        │                                                  │
-        └──── 0..1 User (пользователь) 0..1 ───────────────┘
+Client (partner) 1 ──── * Order * ──── 0..1 Courier
+        │                                   │
+        └──── 0..1 User 0..1 ───────────────┘
 ```
 
-### User — пользователь
+### User
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `username` | логин, уникальный |
-| `password` | хеш пароля (BCrypt), в ответах API не отдаётся |
-| `role` | `CLIENT`, `COURIER` или `DISPATCHER` |
+| `username` | login, unique |
+| `password` | BCrypt hash, never returned by the API |
+| `role` | `CLIENT`, `COURIER` or `DISPATCHER` |
 
-### Client — заведение-отправитель
+### Client — partner business
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `name` | название |
-| `address` | адрес, откуда курьер забирает заказ |
-| `email` | уникальный |
-| `phone` | до 20 символов |
-| `clientType` | чем занимается: ресторан, магазин, автосервис, аптека, алкомаркет, другое |
-| `legalType` | кто по закону: юрлицо, ИП, физлицо |
-| `inn` | ИНН, уникальный: 10 цифр у юрлица, 12 у ИП, у физлица необязателен |
-| `user` | пользователь, который входит от имени заведения |
+| `name` | name |
+| `address` | pickup address |
+| `email` | unique |
+| `phone` | up to 20 characters |
+| `clientType` | business type: restaurant, shop, car service, pharmacy, liquor store, other |
+| `legalType` | legal form: company, sole proprietor (IP), individual |
+| `inn` | Russian taxpayer number (INN), unique: 10 digits for companies, 12 for sole proprietors, optional for individuals |
+| `user` | the user who logs in on behalf of the partner |
 
-### Courier — курьер
+### Courier
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `name` | имя |
-| `phone` | уникальный |
-| `transport` | пешком, велосипед, машина |
-| `status` | не на смене, свободен, везёт заказ |
-| `user` | пользователь, под которым входит курьер |
+| `name` | name |
+| `phone` | unique |
+| `transport` | on foot, bicycle, car |
+| `status` | off shift, available, delivering |
+| `user` | the user the courier logs in with |
 
-### Order — заказ
+### Order
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `client` | кто отправляет (обязательно) |
-| `courier` | кто везёт (пусто, пока курьер не назначен) |
-| `description` | что везём (необязательно) |
-| `deliveryAddress` | куда везём |
-| `recipientName`, `recipientPhone` | кому отдать |
-| `status` | статус заказа |
-| `createdAt`, `deliveredAt` | время создания и доставки, ставит система |
+| `client` | sender (required) |
+| `courier` | who delivers it (empty until assigned) |
+| `deliveryAddress`, `recipientName`, `recipientPhone` | where and to whom |
+| `status` | `CREATED`, `ASSIGNED`, `PICKED_UP`, `DELIVERED`, `CANCELLED` |
+| `createdAt`, `deliveredAt` | timestamps |
 
-## Жизненный цикл заказа
+## Roadmap
 
-```
-CREATED ──► ASSIGNED ──► PICKED_UP ──► DELIVERED
-   │            │            │
-   └────────────┴────────────┴──► CANCELLED
-```
-
-| Действие | Заказ | Курьер |
-|---|---|---|
-| курьер начал смену | — | `OFF_DUTY` → `AVAILABLE` |
-| курьер назначен на заказ | `CREATED` → `ASSIGNED` | `AVAILABLE` → `BUSY` |
-| курьер забрал заказ | `ASSIGNED` → `PICKED_UP` | — |
-| заказ доставлен | `PICKED_UP` → `DELIVERED` | `BUSY` → `AVAILABLE` |
-| заказ отменён | любой, кроме `DELIVERED` → `CANCELLED` | `BUSY` → `AVAILABLE` |
-| курьер закончил смену | — | `AVAILABLE` → `OFF_DUTY` |
-
-Курьер везёт не больше одного заказа одновременно.
-
-## Структура проекта
-
-```
-src/main/java/de/ait/myliferando/
-├── config/          SecurityConfig: правила доступа, CORS, шифрование паролей; JwtAuthFilter: чтение токена из запроса; OpenApiConfig: описание для Swagger
-├── domain/          сущности JPA: Client, Courier, Order, User
-│   └── enums/       ClientType, LegalType, CourierStatus, OrderStatus, Transport, Role
-├── repository/      репозитории Spring Data JPA
-├── dto/             объекты запросов и ответов API: client/, courier/, order/, user/
-│   └── mapping/     мапперы MapStruct: ClientMapper, CourierMapper, OrderMapper, UserMapper
-├── service/         бизнес-логика, правила смены статусов, проверки «своё или чужое», JwtService (выпуск и проверка токенов)
-│   └── interfaces/  интерфейсы сервисов
-├── controller/      REST-контроллеры
-└── exceptions/      свои исключения и общий обработчик ошибок
-
-src/main/resources/
-├── application.yml  настройки приложения
-└── db/migration/    миграции Flyway, V1 ... V5
-```
-
-Схему базы меняют только новые файлы миграций. Уже применённую миграцию править нельзя.
-
-## Планы
-
-- [x] Сущности и связи
-- [x] Репозитории
-- [x] DTO запросов и ответов
-- [x] Мапперы (MapStruct)
-- [x] Сервисы с правилами смены статусов
-- [x] REST-контроллеры
-- [x] Обработка ошибок (400, 404, 409)
-- [x] Миграции базы (Flyway) вместо `ddl-auto: update`
-- [x] Вход по логину и паролю (сначала HTTP Basic, потом токен), роли: заведение, курьер, диспетчер
-- [x] Доступ только к своим заказам и своей смене
-- [x] Тесты сервисов
-- [x] Тесты на списки заказов по ролям
-- [x] Запросы «кто я»: `GET /couriers/me`, `GET /clients/me`
-- [x] Ограничить списки заведений и курьеров
-- [x] Запросы по одной записи: `GET /orders/{id}` и подобные
-- [x] Изменение и удаление заведений и курьеров
-- [x] Вход по токену (JWT) вместо HTTP Basic
-- [x] CORS: разрешить запросы из браузера
-- [x] Документация API (Swagger)
-- [x] Тесты на правила доступа (401, 403)
-- [ ] Роль администратора: управление пользователями (блокировка, смена роли), часть прав диспетчера переходит к ней (решим вместе с клиентской частью)
-- [x] Клиентская часть, шаг 1: простой сайт в папке `frontend` (вход, заказы для заведения, курьера и диспетчера)
-- [ ] Клиентская часть, дальше: регистрация и управление курьерами и заведениями на сайте, выбор стека (React), мобильное приложение
+1. **Roles:** add `CUSTOMER` and `ADMIN`, migration with the first admin.
+2. **Catalog:** `Product` (partner, name, description, price, available); partners manage their own menu; public list of partners and their menus.
+3. **Customer orders:** `OrderItem` with price at order time; order totals (items, delivery fee, platform fee, partner payout) calculated on the server; platform commission configurable in `application.yml`.
+4. **Order lifecycle:** `CREATED → AWAITING_PAYMENT → PAID → ACCEPTED → ASSIGNED → PICKED_UP → DELIVERED`, plus `CANCELLED` and `REFUNDED`.
+5. **Payments:** `Payment` entity and a `PaymentProvider` interface (create payment, refund, webhook). A fake provider first, then a Russian marketplace payment service (YooKassa or T-Bank Multi-settlements) that splits each payment between the partner and the platform.
+6. **Role-based views:** separate response DTOs per role; dispatchers see no money fields, admins see everything.
+7. **Admin statistics:** revenue, commissions and order counts, per partner and period.
