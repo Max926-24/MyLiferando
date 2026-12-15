@@ -47,6 +47,7 @@ async function request(method, path, body) {
 }
 
 export const api = {
+  register: (username, password) => request('POST', '/auth/register', { username, password }),
   login: (username, password) => request('POST', '/auth/login', { username, password }),
   myClient: () => request('GET', '/clients/me'),
   myCourier: () => request('GET', '/couriers/me'),
@@ -57,6 +58,14 @@ export const api = {
   deliver: (id) => request('PATCH', `/orders/${id}/deliver`),
   assign: (orderId, courierId) => request('PATCH', `/orders/${orderId}/assign/${courierId}`),
   couriers: () => request('GET', '/couriers'),
+  createCourier: (data) => request('POST', '/couriers', data),
+  updateCourier: (id, data) => request('PUT', `/couriers/${id}`, data),
+  deleteCourier: (id) => request('DELETE', `/couriers/${id}`),
+  clients: () => request('GET', '/clients'),
+  createClient: (data) => request('POST', '/clients', data),
+  updateClient: (id, data) => request('PUT', `/clients/${id}`, data),
+  deleteClient: (id) => request('DELETE', `/clients/${id}`),
+  createUser: (data) => request('POST', '/users', data),
   startShift: (id) => request('PATCH', `/couriers/${id}/start-shift`),
   endShift: (id) => request('PATCH', `/couriers/${id}/end-shift`),
 };

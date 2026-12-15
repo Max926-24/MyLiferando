@@ -1,5 +1,6 @@
 import { api, currentUser, setToken, clearToken, ApiError } from './api.js';
 import { esc, showMessage, statusBadge, formatDate } from './ui.js';
+import { renderDispatcher as renderDispatcherPage } from './dispatcher.js';
 
 const app = document.getElementById('app');
 const userbox = document.getElementById('userbox');
@@ -40,7 +41,25 @@ function renderLogin() {
         <label>Пароль</label><input name="password" type="password" required autocomplete="current-password">
         <button>Войти</button>
       </form>
+    </div>
+    <div class="card">
+      <h2>Регистрация заведения</h2>
+      <p><small>Создаёт учётную запись. Потом диспетчер должен привязать к ней заведение.</small></p>
+      <form id="register-form">
+        <label>Логин</label><input name="username" required maxlength="255">
+        <label>Пароль (от 10 до 30 символов)</label><input name="password" type="password" required minlength="10" maxlength="30">
+        <button class="secondary">Зарегистрироваться</button>
+      </form>
     </div>`;
+  document.getElementById('register-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      await api.register(f.get('username'), f.get('password'));
+      showMessage('Готово, теперь можно войти', true);
+      e.target.reset();
+    } catch (err) { showMessage(err.message); }
+  };
   document.getElementById('login-form').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -143,29 +162,7 @@ async function renderCourier() {
 
 // ---------- диспетчер ----------
 async function renderDispatcher() {
-  const [orders, couriers] = await Promise.all([api.orders(), api.couriers()]);
-  const free = couriers.filter((c) => c.status === 'AVAILABLE');
-  const assignForm = (o) => {
-    if (o.status !== 'CREATED') return '';
-    if (!free.length) return '<small>Нет свободных курьеров</small>';
-    return `<select id="courier-${o.id}">
-        ${free.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
-      </select>${btn('assign', o.id, 'Назначить')}`;
-  };
-  const rows = couriers.map((c) =>
-    `<tr><td>${c.id}</td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.transport)}</td><td>${esc(c.status)}</td></tr>`).join('');
-  app.innerHTML = `
-    <div class="card"><h2>Все заказы</h2>
-      ${ordersTable(orders, (o) => assignForm(o) +
-        (['CREATED', 'ASSIGNED'].includes(o.status) ? btn('cancel', o.id, 'Отменить', 'danger') : ''))}
-    </div>
-    <div class="card"><h2>Курьеры</h2>
-      <table><tr><th>№</th><th>Имя</th><th>Телефон</th><th>Транспорт</th><th>Статус</th></tr>${rows}</table>
-    </div>`;
-  onActions({
-    assign: (b) => api.assign(b.dataset.id, document.getElementById('courier-' + b.dataset.id).value),
-    cancel: (b) => api.cancel(b.dataset.id),
-  });
+  await renderDispatcherPage({ app, ordersTable, onActions, rerender: render });
 }
 
 render();
