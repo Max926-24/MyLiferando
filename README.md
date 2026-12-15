@@ -1,8 +1,10 @@
-ла# MoyaDostavka (МояДоставка)
+# MoyaDostavka (МояДоставка)
+
+[Русская версия](README.ru.md)
 
 Backend for a food and goods delivery platform for the Russian market. Partner businesses (restaurants, shops, pharmacies and others) receive orders, a dispatcher assigns couriers, and couriers pick up orders and deliver them to the recipient.
 
-> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests. Next: product catalog, customer ordering and online payments (see [Roadmap](#roadmap)).
+> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests, partner menus and a public catalog, a simple website. Next: customer role, customer ordering and online payments (see [Roadmap](#roadmap)).
 
 ## Tech stack
 
@@ -20,14 +22,14 @@ Requirements: **Java 17+** and **Docker**.
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/Max926-24/MoyaDostavka.git
-   cd MoyaDostavka
+   git clone https://github.com/Max926-24/MyLiferando.git
+   cd MyLiferando
    ```
 2. Start the database:
    ```bash
    docker compose up -d
    ```
-   PostgreSQL runs on port **5433** (database `moyadostavka`, user and password `postgres`).
+   PostgreSQL runs on port **5433** (database `myliferando`, user and password `postgres`).
 3. Run the application:
    ```bash
    ./mvnw spring-boot:run
@@ -58,7 +60,9 @@ No token or an invalid token returns `401`. A valid token with the wrong role re
 |---|---|---|
 | `DISPATCHER` | dispatcher | creates staff, partners and couriers, assigns couriers to orders, creates and cancels any order, sees all orders |
 | `COURIER` | courier | starts and ends own shift, picks up and delivers orders assigned to them, sees only those |
-| `CLIENT` | partner business | creates and cancels orders of its own business, sees only those |
+| `CLIENT` | partner business | manages its own menu, creates and cancels orders of its own business, sees only those |
+
+The catalog (`/catalog/**`) is public: anyone can browse partners and menus without logging in.
 
 ### Where users come from
 
@@ -122,6 +126,31 @@ Password length: 10 to 30 characters.
 | `PATCH /orders/{id}/deliver` | `COURIER`, assigned only | deliver the order |
 | `PATCH /orders/{id}/cancel` | `CLIENT` own, `DISPATCHER` any | cancel the order |
 
+### Partner menu
+
+| Request | Allowed for | Description |
+|---|---|---|
+| `GET /products` | `CLIENT` | my menu, including unavailable items |
+| `POST /products` | `CLIENT` | add an item to my menu |
+| `PUT /products/{id}` | `CLIENT`, own items only | update an item (price, availability, ...); `403` for another partner's item |
+| `DELETE /products/{id}` | `CLIENT`, own items only | delete an item |
+
+The partner is taken from the token, never from the request. If `available` is omitted, a new item is available and an update keeps the current value.
+
+### Catalog (public, no login)
+
+| Request | Description |
+|---|---|
+| `GET /catalog/partners` | partners sorted by name; optional filter `?type=RESTAURANT` (or `SHOP`, `DRUG_STORE`, ...) |
+| `GET /catalog/partners/{id}` | one partner |
+| `GET /catalog/partners/{id}/products` | the partner's menu: available items only, sorted by category and name |
+
+Catalog rules:
+
+- a partner is listed only if it has at least one available item; otherwise the catalog answers `404` for it;
+- customers see only name, type and address of a partner, never email, phone, INN or legal form;
+- `LIQUOR_STORE` partners are hidden: in Russia alcohol generally may not be sold for delivery. The rule lives in one place, `ClientType`.
+
 ### Response codes
 
 | Code | When |
@@ -152,9 +181,9 @@ Browsers may call the API only from origins listed in `cors.allowed-origins` in 
 ## Data model
 
 ```
-Client (partner) 1 ──── * Order * ──── 0..1 Courier
-        │                                   │
-        └──── 0..1 User 0..1 ───────────────┘
+Product * ──── 1 Client (partner) 1 ──── * Order * ──── 0..1 Courier
+                        │                                   │
+                        └──── 0..1 User 0..1 ───────────────┘
 ```
 
 ### User
@@ -194,14 +223,49 @@ Client (partner) 1 ──── * Order * ──── 0..1 Courier
 |---|---|
 | `client` | sender (required) |
 | `courier` | who delivers it (empty until assigned) |
+| `description` | what is delivered (optional) |
 | `deliveryAddress`, `recipientName`, `recipientPhone` | where and to whom |
 | `status` | `CREATED`, `ASSIGNED`, `PICKED_UP`, `DELIVERED`, `CANCELLED` |
-| `createdAt`, `deliveredAt` | timestamps |
+| `createdAt`, `deliveredAt` | timestamps, set by the system |
+
+### Product — menu item of a partner
+
+| Field | Description |
+|---|---|
+| `client` | the partner it belongs to (required) |
+| `category` | menu section, e.g. "Pizza", "Drinks" (optional) |
+| `name` | name |
+| `description` | ingredients, weight, volume (optional, up to 1000 characters) |
+| `price` | price in rubles, `NUMERIC(10,2)`, not negative |
+| `available` | `false` = out of stock: hidden from the catalog but not deleted |
+
+## Order lifecycle
+
+```
+CREATED ──► ASSIGNED ──► PICKED_UP ──► DELIVERED
+   │            │            │
+   └────────────┴────────────┴──► CANCELLED
+```
+
+| Action | Order | Courier |
+|---|---|---|
+| courier starts shift | — | `OFF_DUTY` → `AVAILABLE` |
+| courier assigned to order | `CREATED` → `ASSIGNED` | `AVAILABLE` → `BUSY` |
+| courier picks up order | `ASSIGNED` → `PICKED_UP` | — |
+| order delivered | `PICKED_UP` → `DELIVERED` | `BUSY` → `AVAILABLE` |
+| order cancelled | any except `DELIVERED` → `CANCELLED` | `BUSY` → `AVAILABLE` |
+| courier ends shift | — | `AVAILABLE` → `OFF_DUTY` |
+
+A courier carries at most one order at a time.
+
+## Website
+
+A simple website in plain JavaScript lives in the `frontend` folder: login, partner registration, pages for partners, couriers and dispatchers. How to run it: [frontend/README.md](frontend/README.md) (in Russian).
 
 ## Roadmap
 
 1. **Roles:** add `CUSTOMER` and `ADMIN`, migration with the first admin.
-2. **Catalog:** `Product` (partner, name, description, price, available); partners manage their own menu; public list of partners and their menus.
+2. **Catalog:** ~~`Product`, partners manage their own menu, public list of partners and menus~~ — done. Later: opening hours, pause, minimum order value.
 3. **Customer orders:** `OrderItem` with price at order time; order totals (items, delivery fee, platform fee, partner payout) calculated on the server; platform commission configurable in `application.yml`.
 4. **Order lifecycle:** `CREATED → AWAITING_PAYMENT → PAID → ACCEPTED → ASSIGNED → PICKED_UP → DELIVERED`, plus `CANCELLED` and `REFUNDED`.
 5. **Payments:** `Payment` entity and a `PaymentProvider` interface (create payment, refund, webhook). A fake provider first, then a Russian marketplace payment service (YooKassa or T-Bank Multi-settlements) that splits each payment between the partner and the platform.
