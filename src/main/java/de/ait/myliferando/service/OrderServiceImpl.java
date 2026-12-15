@@ -66,8 +66,11 @@ public class OrderServiceImpl implements OrderService {
             orders = orderRepository.findAll();
         } else if (caller.getRole().equals(Role.CLIENT)) {
             orders = orderRepository.findByClientUserUsername(username);
-        } else {
+        } else if (caller.getRole().equals(Role.COURIER)) {
             orders = orderRepository.findByCourierUserUsername(username);
+        } else {
+            // Остальные роли (покупатель) своих заказов в этой таблице пока не имеют
+            orders = List.of();
         }
         return orders
                 .stream()
@@ -81,7 +84,11 @@ public class OrderServiceImpl implements OrderService {
                 -> new EntityNotFoundException(Order.class, orderId));
         User caller = userRepository.findByUsername(username).orElseThrow(()
                 -> new EntityNotFoundException("Username " + username + " not found"));
-        if (caller.getRole().equals(Role.CLIENT)) {
+        // Запрещено по умолчанию: заказ видят только роли, перечисленные здесь.
+        // Новая роль без своей ветки получит 403, а не чужой заказ.
+        if (caller.getRole().equals(Role.DISPATCHER)) {
+            // диспетчер видит любой заказ
+        } else if (caller.getRole().equals(Role.CLIENT)) {
             checkIsOwnClient(order.getClient(), username);
         } else if (caller.getRole().equals(Role.COURIER)) {
             if (order.getCourier() == null) {
@@ -89,6 +96,8 @@ public class OrderServiceImpl implements OrderService {
                         + " is not assigned to you");
             }
             checkCourierOwnsOrder(order, username);
+        } else {
+            throw new AccessDeniedException("Order " + orderId + " is not yours");
         }
 
         return mapper.mapEntityToDto(order);

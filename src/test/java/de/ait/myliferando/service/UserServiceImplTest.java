@@ -41,8 +41,8 @@ class UserServiceImplTest {
     }
 
     @Test
-    void registerClient_always_setsClientRole() {
-        String username = "client1";
+    void registerCustomer_always_setsCustomerRole() {
+        String username = "customer1";
         RegisterRequest request = new RegisterRequest();
         request.setUsername(username);
         request.setPassword("client9234567");
@@ -50,8 +50,8 @@ class UserServiceImplTest {
         when(repository.existsByUsername(username)).thenReturn(false);
         when(encoder.encode("client9234567")).thenReturn("hash");
 
-        UserResponse result = service.registerClient(request);
-        assertThat(result.getRole()).isEqualTo(Role.CLIENT);
+        UserResponse result = service.registerCustomer(request);
+        assertThat(result.getRole()).isEqualTo(Role.CUSTOMER);
         verify(repository).save(any());
     }
 

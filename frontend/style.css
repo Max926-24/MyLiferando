@@ -26,3 +26,9 @@ select { padding: 6px; }
 .tabs button { margin-top: 0; }
 form + p, .card p { margin: 6px 0; }
 td button { margin-top: 2px; }
+.partners { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.partner { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 12px; text-align: left; background: #fff; color: #222; border: 1px solid #ddd; }
+.partner:hover { border-color: #ff6a00; }
+.partner small { color: #666; }
+td.price { white-space: nowrap; text-align: right; font-weight: bold; }
+h3 { margin: 16px 0 4px; }

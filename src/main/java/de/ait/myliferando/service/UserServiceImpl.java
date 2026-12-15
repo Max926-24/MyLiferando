@@ -54,11 +54,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserResponse registerClient(RegisterRequest registerRequest) {
+    public UserResponse registerCustomer(RegisterRequest registerRequest) {
         UserCreateRequest createRequest = new UserCreateRequest();
         createRequest.setUsername(registerRequest.getUsername());
         createRequest.setPassword(registerRequest.getPassword());
-        createRequest.setRole(Role.CLIENT);
+        // Роль задаёт сервер, а не запрос: сам зарегистрироваться можно только покупателем.
+        // Заведения, курьеров и диспетчеров заводит диспетчер (POST /users).
+        createRequest.setRole(Role.CUSTOMER);
         return register(createRequest);
     }
 

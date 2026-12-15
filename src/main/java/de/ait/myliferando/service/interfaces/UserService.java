@@ -8,7 +8,8 @@ public interface UserService {
 
     UserResponse getByUsername(String username);
 
-    UserResponse registerClient(RegisterRequest registerRequest);
+    // Самостоятельная регистрация: всегда роль CUSTOMER (покупатель)
+    UserResponse registerCustomer(RegisterRequest registerRequest);
 
     LoginResponse login(LoginRequest request);
 }

@@ -574,4 +574,32 @@ class OrderServiceImplTest {
 
     }
 
+    @Test
+    void findAll_whenCustomer_returnsEmptyList() {
+        String username = "customer1";
+        User caller = new User();
+        caller.setRole(Role.CUSTOMER);
+        when(userRepository.findByUsername(username)).thenReturn(Optional.of(caller));
+
+        List<OrderResponse> result = service.findAll(username);
+        assertThat(result).isEmpty();
+        verify(orderRepository, never()).findAll();
+    }
+
+    @Test
+    void getById_whenCustomer_throwsException() {
+        String username = "customer1";
+        User caller = new User();
+        caller.setUsername(username);
+        caller.setRole(Role.CUSTOMER);
+        Order order = new Order();
+        order.setId(1L);
+
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(userRepository.findByUsername(username)).thenReturn(Optional.of(caller));
+
+        assertThatThrownBy(() -> service.getById(1L, username))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
 }

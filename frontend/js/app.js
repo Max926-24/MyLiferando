@@ -1,10 +1,11 @@
 import { api, currentUser, setToken, clearToken, ApiError } from './api.js';
 import { esc, showMessage, statusBadge, formatDate } from './ui.js';
 import { renderDispatcher as renderDispatcherPage } from './dispatcher.js';
+import { renderCatalog } from './catalog.js';
 
 const app = document.getElementById('app');
 const userbox = document.getElementById('userbox');
-const ROLE_NAMES = { CLIENT: 'заведение', COURIER: 'курьер', DISPATCHER: 'диспетчер' };
+const ROLE_NAMES = { CLIENT: 'заведение', COURIER: 'курьер', DISPATCHER: 'диспетчер', CUSTOMER: 'покупатель' };
 
 // Если сервер сказал "нужно войти" - возвращаемся на страницу входа.
 function fail(error) {
@@ -23,6 +24,7 @@ async function render() {
     if (user.role === 'CLIENT') await renderClient();
     else if (user.role === 'COURIER') await renderCourier();
     else if (user.role === 'DISPATCHER') await renderDispatcher();
+    else if (user.role === 'CUSTOMER') await renderCatalog(app, fail);
     else app.innerHTML = '<div class="card">Для этой роли страницы пока нет.</div>';
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) { render(); return; }
@@ -43,14 +45,25 @@ function renderLogin() {
       </form>
     </div>
     <div class="card">
-      <h2>Регистрация заведения</h2>
-      <p><small>Создаёт учётную запись. Потом диспетчер должен привязать к ней заведение.</small></p>
+      <h2>Регистрация покупателя</h2>
+      <p><small>Чтобы заказывать из каталога. Заведения и курьеров подключает диспетчер.</small></p>
       <form id="register-form">
         <label>Логин</label><input name="username" required maxlength="255">
         <label>Пароль (от 10 до 30 символов)</label><input name="password" type="password" required minlength="10" maxlength="30">
         <button class="secondary">Зарегистрироваться</button>
       </form>
+    </div>
+    <div class="card">
+      <h2>Каталог</h2>
+      <p><small>Заведения и меню можно смотреть без входа.</small></p>
+      <button class="secondary" id="guest-catalog">Посмотреть каталог</button>
     </div>`;
+  document.getElementById('guest-catalog').onclick = () => {
+    // гость в каталоге: в шапке кнопка, чтобы вернуться ко входу и регистрации
+    userbox.innerHTML = '<button id="to-login">Войти</button>';
+    document.getElementById('to-login').onclick = () => render();
+    renderCatalog(app, fail);
+  };
   document.getElementById('register-form').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
-@Tag(name = "Вход и регистрация", description = "Получение токена и регистрация заведения")
+@Tag(name = "Вход и регистрация", description = "Получение токена и регистрация покупателя")
 public class AuthController {
 
     private final UserService service;
@@ -26,9 +26,9 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Зарегистрировать заведение")
+    @Operation(summary = "Зарегистрироваться покупателем (роль CUSTOMER)")
     public UserResponse register(@Valid @RequestBody RegisterRequest registerRequest) {
-        return service.registerClient(registerRequest);
+        return service.registerCustomer(registerRequest);
     }
 
     @PostMapping("/login")

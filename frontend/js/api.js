@@ -66,6 +66,10 @@ export const api = {
   updateClient: (id, data) => request('PUT', `/clients/${id}`, data),
   deleteClient: (id) => request('DELETE', `/clients/${id}`),
   createUser: (data) => request('POST', '/users', data),
+  // каталог: работает и без входа
+  catalogPartners: (type) => request('GET', '/catalog/partners' + (type ? `?type=${encodeURIComponent(type)}` : '')),
+  catalogPartner: (id) => request('GET', `/catalog/partners/${id}`),
+  catalogMenu: (id) => request('GET', `/catalog/partners/${id}/products`),
   startShift: (id) => request('PATCH', `/couriers/${id}/start-shift`),
   endShift: (id) => request('PATCH', `/couriers/${id}/end-shift`),
 };

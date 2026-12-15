@@ -97,6 +97,9 @@ public class SecurityConfig {
                 .hasRole("DISPATCHER")
                 .requestMatchers(HttpMethod.POST, "/orders")
                 .hasAnyRole("CLIENT", "DISPATCHER")
+                // Заказы-доставки видят только участники доставки; покупатель (CUSTOMER) пока нет
+                .requestMatchers(HttpMethod.GET, "/orders", "/orders/*")
+                .hasAnyRole("CLIENT", "COURIER", "DISPATCHER")
                 .requestMatchers(HttpMethod.POST, "/users")
                 .hasRole("DISPATCHER")
                 .requestMatchers("/products", "/products/*")

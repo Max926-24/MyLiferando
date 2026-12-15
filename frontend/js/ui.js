@@ -60,5 +60,5 @@ export const LEGAL_TYPE_OPTIONS = [
   ['LEGAL_ENTITY', 'Юридическое лицо'], ['INDIVIDUAL_ENTREPRENEUR', 'Индивидуальный предприниматель'],
   ['INDIVIDUAL', 'Физическое лицо'],
 ];
-export const ROLE_OPTIONS = [['CLIENT', 'Заведение'], ['COURIER', 'Курьер'], ['DISPATCHER', 'Диспетчер']];
+export const ROLE_OPTIONS = [['CLIENT', 'Заведение'], ['COURIER', 'Курьер'], ['DISPATCHER', 'Диспетчер'], ['CUSTOMER', 'Покупатель']];
 export const label = (options, value) => (options.find(([v]) => v === value) || [, value])[1];

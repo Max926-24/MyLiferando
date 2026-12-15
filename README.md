@@ -4,7 +4,7 @@
 
 Backend for a food and goods delivery platform for the Russian market. Partner businesses (restaurants, shops, pharmacies and others) receive orders, a dispatcher assigns couriers, and couriers pick up orders and deliver them to the recipient.
 
-> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests, partner menus and a public catalog, a simple website. Next: customer role, customer ordering and online payments (see [Roadmap](#roadmap)).
+> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests, partner menus and a public catalog, customer self-registration, a simple website. Next: customer ordering and online payments (see [Roadmap](#roadmap)).
 
 ## Tech stack
 
@@ -61,14 +61,15 @@ No token or an invalid token returns `401`. A valid token with the wrong role re
 | `DISPATCHER` | dispatcher | creates staff, partners and couriers, assigns couriers to orders, creates and cancels any order, sees all orders |
 | `COURIER` | courier | starts and ends own shift, picks up and delivers orders assigned to them, sees only those |
 | `CLIENT` | partner business | manages its own menu, creates and cancels orders of its own business, sees only those |
+| `CUSTOMER` | customer | registers on their own, browses the catalog; ordering comes next |
 
 The catalog (`/catalog/**`) is public: anyone can browse partners and menus without logging in.
 
 ### Where users come from
 
 - **The first dispatcher** is created by migration `V5__add_first_dispatcher.sql`: username `admin`, the password is in a comment in that file. Development data only; change the password on a real server.
-- **Self-registration** is possible only as `CLIENT`: `POST /auth/register`. The role is not part of the request; if sent, it is ignored.
-- **Couriers and dispatchers** are created by a dispatcher: `POST /users`.
+- **Self-registration** is possible only as `CUSTOMER`: `POST /auth/register`. The role is not part of the request; if sent, it is ignored.
+- **Partners, couriers and dispatchers** are created by a dispatcher: `POST /users`.
 
 ### User vs. profile
 
@@ -80,7 +81,7 @@ Typical flow for a new courier:
 2. The dispatcher creates the courier with that username — `POST /couriers`.
 3. The courier logs in and starts a shift.
 
-Partners follow the same flow, except a `CLIENT` user can register on their own.
+Partners follow the same flow: user with role `CLIENT`, then `POST /clients`.
 
 ## API
 
@@ -88,7 +89,7 @@ Partners follow the same flow, except a `CLIENT` user can register on their own.
 
 | Request | Allowed for | Description |
 |---|---|---|
-| `POST /auth/register` | anyone, no login | register with role `CLIENT` |
+| `POST /auth/register` | anyone, no login | register as a customer (role `CUSTOMER`) |
 | `POST /auth/login` | anyone, no login | exchange username and password for a token |
 | `POST /users` | `DISPATCHER` | create a user with any role |
 | `GET /users/me` | any logged-in user | who am I: id, username, role |
@@ -119,8 +120,8 @@ Password length: 10 to 30 characters.
 | Request | Allowed for | Description |
 |---|---|---|
 | `POST /orders` | `CLIENT` for own business, `DISPATCHER` for any | create an order |
-| `GET /orders` | any logged-in user | dispatcher sees all, partner sees own, courier sees assigned |
-| `GET /orders/{id}` | any logged-in user, own orders only | get one order; dispatcher sees any |
+| `GET /orders` | `CLIENT`, `COURIER`, `DISPATCHER` | dispatcher sees all, partner sees own, courier sees assigned |
+| `GET /orders/{id}` | `CLIENT`, `COURIER`, own orders only; `DISPATCHER` any | get one order |
 | `PATCH /orders/{orderId}/assign/{courierId}` | `DISPATCHER` | assign a courier |
 | `PATCH /orders/{id}/pick-up` | `COURIER`, assigned only | pick up the order |
 | `PATCH /orders/{id}/deliver` | `COURIER`, assigned only | deliver the order |
@@ -192,7 +193,7 @@ Product * ──── 1 Client (partner) 1 ──── * Order * ──── 
 |---|---|
 | `username` | login, unique |
 | `password` | BCrypt hash, never returned by the API |
-| `role` | `CLIENT`, `COURIER` or `DISPATCHER` |
+| `role` | `CLIENT`, `COURIER`, `DISPATCHER` or `CUSTOMER` |
 
 ### Client — partner business
 
@@ -260,11 +261,11 @@ A courier carries at most one order at a time.
 
 ## Website
 
-A simple website in plain JavaScript lives in the `frontend` folder: login, partner registration, pages for partners, couriers and dispatchers. How to run it: [frontend/README.md](frontend/README.md) (in Russian).
+A simple website in plain JavaScript lives in the `frontend` folder: login, customer registration, catalog (also without login), pages for customers, partners, couriers and dispatchers. How to run it: [frontend/README.md](frontend/README.md) (in Russian).
 
 ## Roadmap
 
-1. **Roles:** add `CUSTOMER` and `ADMIN`, migration with the first admin.
+1. **Roles:** ~~`CUSTOMER`~~ — done; `ADMIN` with a migration for the first admin.
 2. **Catalog:** ~~`Product`, partners manage their own menu, public list of partners and menus~~ — done. Later: opening hours, pause, minimum order value.
 3. **Customer orders:** `OrderItem` with price at order time; order totals (items, delivery fee, platform fee, partner payout) calculated on the server; platform commission configurable in `application.yml`.
 4. **Order lifecycle:** `CREATED → AWAITING_PAYMENT → PAID → ACCEPTED → ASSIGNED → PICKED_UP → DELIVERED`, plus `CANCELLED` and `REFUNDED`.

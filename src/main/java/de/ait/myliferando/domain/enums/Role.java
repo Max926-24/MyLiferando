@@ -1,7 +1,8 @@
 package de.ait.myliferando.domain.enums;
 
 public enum Role {
-    CLIENT,
+    CLIENT,     // заведение-партнёр: ресторан, магазин, аптека
     COURIER,
-    DISPATCHER
+    DISPATCHER,
+    CUSTOMER    // покупатель: регистрируется сам (POST /auth/register), заказывает из каталога
 }

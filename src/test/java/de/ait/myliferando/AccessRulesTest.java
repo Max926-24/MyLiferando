@@ -187,4 +187,33 @@ public class AccessRulesTest {
                         .getStatus()).isNotIn(401, 403));
     }
 
+    @Test
+    void getOrders_asCustomer_returns403() throws Exception {
+        mockMvc.perform(get("/orders")
+                        .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getOrderById_asCustomer_returns403() throws Exception {
+        mockMvc.perform(get("/orders/1")
+                        .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getProducts_asCustomer_returns403() throws Exception {
+        mockMvc.perform(get("/products")
+                        .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getUsersMe_asCustomer_isAllowed() throws Exception {
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
 }
