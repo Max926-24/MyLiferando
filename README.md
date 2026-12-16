@@ -4,7 +4,7 @@
 
 Backend for a food and goods delivery platform for the Russian market. Partner businesses (restaurants, shops, pharmacies and others) receive orders, a dispatcher assigns couriers, and couriers pick up orders and deliver them to the recipient.
 
-> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests, partner menus and a public catalog, customer self-registration, a simple website. Next: customer ordering and online payments (see [Roadmap](#roadmap)).
+> **Status:** in development. Done: REST API, services with order-status rules, error handling, database migrations, JWT authentication, roles and access control to own and others' data, Swagger documentation, CORS, service tests and access-rule tests, partner menus and a public catalog, customer self-registration, customer orders from a cart with server-side totals, a simple website. Next: partner accepts orders, online payments (see [Roadmap](#roadmap)).
 
 ## Tech stack
 
@@ -61,7 +61,7 @@ No token or an invalid token returns `401`. A valid token with the wrong role re
 | `DISPATCHER` | dispatcher | creates staff, partners and couriers, assigns couriers to orders, creates and cancels any order, sees all orders |
 | `COURIER` | courier | starts and ends own shift, picks up and delivers orders assigned to them, sees only those |
 | `CLIENT` | partner business | manages its own menu, creates and cancels orders of its own business, sees only those |
-| `CUSTOMER` | customer | registers on their own, browses the catalog; ordering comes next |
+| `CUSTOMER` | customer | registers on their own, orders from the catalog (one cart = one partner), sees and cancels own orders |
 
 The catalog (`/catalog/**`) is public: anyone can browse partners and menus without logging in.
 
@@ -119,13 +119,14 @@ Password length: 10 to 30 characters.
 
 | Request | Allowed for | Description |
 |---|---|---|
-| `POST /orders` | `CLIENT` for own business, `DISPATCHER` for any | create an order |
-| `GET /orders` | `CLIENT`, `COURIER`, `DISPATCHER` | dispatcher sees all, partner sees own, courier sees assigned |
-| `GET /orders/{id}` | `CLIENT`, `COURIER`, own orders only; `DISPATCHER` any | get one order |
+| `POST /orders` | `CLIENT` for own business, `DISPATCHER` for any | create a delivery order (no items) |
+| `POST /orders/checkout` | `CUSTOMER` | order from the cart; the server takes prices from the menu and calculates totals |
+| `GET /orders` | any role | dispatcher sees all, partner sees own, courier sees assigned, customer sees own (newest first) |
+| `GET /orders/{id}` | any role, own orders only; `DISPATCHER` any | get one order |
 | `PATCH /orders/{orderId}/assign/{courierId}` | `DISPATCHER` | assign a courier |
 | `PATCH /orders/{id}/pick-up` | `COURIER`, assigned only | pick up the order |
 | `PATCH /orders/{id}/deliver` | `COURIER`, assigned only | deliver the order |
-| `PATCH /orders/{id}/cancel` | `CLIENT` own, `DISPATCHER` any | cancel the order |
+| `PATCH /orders/{id}/cancel` | `CLIENT` own, `CUSTOMER` own while `CREATED`, `DISPATCHER` any | cancel the order |
 
 ### Partner menu
 
@@ -134,7 +135,7 @@ Password length: 10 to 30 characters.
 | `GET /products` | `CLIENT` | my menu, including unavailable items |
 | `POST /products` | `CLIENT` | add an item to my menu |
 | `PUT /products/{id}` | `CLIENT`, own items only | update an item (price, availability, ...); `403` for another partner's item |
-| `DELETE /products/{id}` | `CLIENT`, own items only | delete an item |
+| `DELETE /products/{id}` | `CLIENT`, own items only | delete an item; `409` if it was ever ordered (hide it with `available: false` instead) |
 
 The partner is taken from the token, never from the request. If `available` is omitted, a new item is available and an update keeps the current value.
 
@@ -145,6 +146,7 @@ The partner is taken from the token, never from the request. If `available` is o
 | `GET /catalog/partners` | partners sorted by name; optional filter `?type=RESTAURANT` (or `SHOP`, `DRUG_STORE`, ...) |
 | `GET /catalog/partners/{id}` | one partner |
 | `GET /catalog/partners/{id}/products` | the partner's menu: available items only, sorted by category and name |
+| `GET /catalog/delivery` | delivery fee, e.g. `{"deliveryFee": 199.00}` (`delivery.fee` in `application.yml`) |
 
 Catalog rules:
 
@@ -152,12 +154,33 @@ Catalog rules:
 - customers see only name, type and address of a partner, never email, phone, INN or legal form;
 - `LIQUOR_STORE` partners are hidden: in Russia alcohol generally may not be sold for delivery. The rule lives in one place, `ClientType`.
 
+### Checkout rules
+
+Request body of `POST /orders/checkout`:
+
+```json
+{
+  "clientId": 4,
+  "items": [{"productId": 1, "quantity": 2}, {"productId": 7, "quantity": 1}],
+  "deliveryAddress": "Moscow, Tverskaya 7, apt. 12",
+  "recipientName": "Anna",
+  "recipientPhone": "+79161234567",
+  "comment": "Intercom 12"
+}
+```
+
+- one order = one partner: a product of another partner returns `400`;
+- the customer sends only product ids and quantities; name and price are copied from the menu at order time, so later price changes do not affect old orders;
+- the same product in two lines is merged; quantity 1 to 99, at most 50 lines;
+- an out-of-stock product returns `409`, a partner missing from the catalog returns `404`;
+- `itemsTotal` = sum of price × quantity, `total` = `itemsTotal` + `deliveryFee`, all calculated on the server.
+
 ### Response codes
 
 | Code | When |
 |---|---|
 | `200`, `201` | success; `201` on creation |
-| `400` | request validation failed |
+| `400` | request validation failed, or the request makes no sense (e.g. products of two partners in one cart) |
 | `401` | missing or invalid credentials / token |
 | `403` | logged in, but not allowed: wrong role or someone else's data |
 | `404` | record not found |
@@ -182,9 +205,11 @@ Browsers may call the API only from origins listed in `cors.allowed-origins` in 
 ## Data model
 
 ```
-Product * ──── 1 Client (partner) 1 ──── * Order * ──── 0..1 Courier
-                        │                                   │
-                        └──── 0..1 User 0..1 ───────────────┘
+Client (partner) 1 ──── * Product
+Client (partner) 1 ──── * Order * ──── 0..1 Courier
+Order            1 ──── * OrderItem * ──── 1 Product
+Order            * ──── 0..1 User (customer)
+Client, Courier    ──── 0..1 User (login)
 ```
 
 ### User
@@ -224,7 +249,10 @@ Product * ──── 1 Client (partner) 1 ──── * Order * ──── 
 |---|---|
 | `client` | sender (required) |
 | `courier` | who delivers it (empty until assigned) |
-| `description` | what is delivered (optional) |
+| `description` | what is delivered, or the customer's comment (optional) |
+| `customer` | the customer who ordered (empty for orders created by a partner) |
+| `items` | order lines (customer orders only) |
+| `itemsTotal`, `deliveryFee`, `total` | sums in rubles, calculated by the server (customer orders only) |
 | `deliveryAddress`, `recipientName`, `recipientPhone` | where and to whom |
 | `status` | `CREATED`, `ASSIGNED`, `PICKED_UP`, `DELIVERED`, `CANCELLED` |
 | `createdAt`, `deliveredAt` | timestamps, set by the system |
@@ -240,6 +268,15 @@ Product * ──── 1 Client (partner) 1 ──── * Order * ──── 
 | `price` | price in rubles, `NUMERIC(10,2)`, not negative |
 | `available` | `false` = out of stock: hidden from the catalog but not deleted |
 
+### OrderItem — order line
+
+| Field | Description |
+|---|---|
+| `order` | the order |
+| `product` | the menu item (a product that was ordered can no longer be deleted) |
+| `productName`, `price` | copied from the menu at order time |
+| `quantity` | 1 to 99 |
+
 ## Order lifecycle
 
 ```
@@ -254,20 +291,20 @@ CREATED ──► ASSIGNED ──► PICKED_UP ──► DELIVERED
 | courier assigned to order | `CREATED` → `ASSIGNED` | `AVAILABLE` → `BUSY` |
 | courier picks up order | `ASSIGNED` → `PICKED_UP` | — |
 | order delivered | `PICKED_UP` → `DELIVERED` | `BUSY` → `AVAILABLE` |
-| order cancelled | any except `DELIVERED` → `CANCELLED` | `BUSY` → `AVAILABLE` |
+| order cancelled | any except `DELIVERED` → `CANCELLED` (customer: only `CREATED`) | `BUSY` → `AVAILABLE` |
 | courier ends shift | — | `AVAILABLE` → `OFF_DUTY` |
 
 A courier carries at most one order at a time.
 
 ## Website
 
-A simple website in plain JavaScript lives in the `frontend` folder: login, customer registration, catalog (also without login), pages for customers, partners, couriers and dispatchers. How to run it: [frontend/README.md](frontend/README.md) (in Russian).
+A simple website in plain JavaScript lives in the `frontend` folder: login, customer registration, catalog (also without login), cart and checkout, "my orders" for customers, pages for partners, couriers and dispatchers. How to run it: [frontend/README.md](frontend/README.md) (in Russian).
 
 ## Roadmap
 
 1. **Roles:** ~~`CUSTOMER`~~ — done; `ADMIN` with a migration for the first admin.
 2. **Catalog:** ~~`Product`, partners manage their own menu, public list of partners and menus~~ — done. Later: opening hours, pause, minimum order value.
-3. **Customer orders:** `OrderItem` with price at order time; order totals (items, delivery fee, platform fee, partner payout) calculated on the server; platform commission configurable in `application.yml`.
+3. **Customer orders:** ~~`OrderItem` with price at order time, totals (items, delivery fee) calculated on the server~~ — done. Later: platform fee, partner payout, commission in `application.yml`.
 4. **Order lifecycle:** `CREATED → AWAITING_PAYMENT → PAID → ACCEPTED → ASSIGNED → PICKED_UP → DELIVERED`, plus `CANCELLED` and `REFUNDED`.
 5. **Payments:** `Payment` entity and a `PaymentProvider` interface (create payment, refund, webhook). A fake provider first, then a Russian marketplace payment service (YooKassa or T-Bank Multi-settlements) that splits each payment between the partner and the platform.
 6. **Role-based views:** separate response DTOs per role; dispatchers see no money fields, admins see everything.

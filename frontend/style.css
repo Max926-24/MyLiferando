@@ -32,3 +32,7 @@ td button { margin-top: 2px; }
 .partner small { color: #666; }
 td.price { white-space: nowrap; text-align: right; font-weight: bold; }
 h3 { margin: 16px 0 4px; }
+td.add { width: 1%; white-space: nowrap; }
+td.add button { margin: 0; }
+td.qty { white-space: nowrap; }
+td.qty button { margin: 0 6px; padding: 2px 10px; }

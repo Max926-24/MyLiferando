@@ -38,6 +38,8 @@ public class AccessRulesTest {
     private ProductService productService;
     @MockitoBean
     private CatalogService catalogService;
+    @MockitoBean
+    private CheckoutService checkoutService;
 
     private String tokenFor(String role) {
         return "Bearer " + jwtService.generateToken("someUser", role);
@@ -188,17 +190,20 @@ public class AccessRulesTest {
     }
 
     @Test
-    void getOrders_asCustomer_returns403() throws Exception {
+    void getOrders_asCustomer_isAllowed() throws Exception {
         mockMvc.perform(get("/orders")
                         .header("Authorization", tokenFor("CUSTOMER")))
-                .andExpect(status().isForbidden());
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
     }
 
     @Test
-    void getOrderById_asCustomer_returns403() throws Exception {
+    void getOrderById_asCustomer_isAllowedBySecurity() throws Exception {
+        // Пускает SecurityConfig; свой ли это заказ, проверяет OrderService
         mockMvc.perform(get("/orders/1")
                         .header("Authorization", tokenFor("CUSTOMER")))
-                .andExpect(status().isForbidden());
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
     }
 
     @Test
@@ -212,6 +217,45 @@ public class AccessRulesTest {
     void getUsersMe_asCustomer_isAllowed() throws Exception {
         mockMvc.perform(get("/users/me")
                         .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void checkout_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/orders/checkout")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void checkout_asClient_returns403() throws Exception {
+        mockMvc.perform(post("/orders/checkout")
+                        .header("Authorization", tokenFor("CLIENT"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void checkout_asCustomer_isAllowed() throws Exception {
+        mockMvc.perform(post("/orders/checkout")
+                        .header("Authorization", tokenFor("CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void cancelOrder_asCustomer_isAllowedBySecurity() throws Exception {
+        mockMvc.perform(patch("/orders/1/cancel")
+                        .header("Authorization", tokenFor("CUSTOMER")))
+                .andExpect(result -> assertThat(result.getResponse()
+                        .getStatus()).isNotIn(401, 403));
+    }
+
+    @Test
+    void catalogDelivery_withoutToken_isAllowed() throws Exception {
+        mockMvc.perform(get("/catalog/delivery"))
                 .andExpect(result -> assertThat(result.getResponse()
                         .getStatus()).isNotIn(401, 403));
     }

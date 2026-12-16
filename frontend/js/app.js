@@ -1,7 +1,9 @@
 import { api, currentUser, setToken, clearToken, ApiError } from './api.js';
 import { esc, showMessage, statusBadge, formatDate } from './ui.js';
 import { renderDispatcher as renderDispatcherPage } from './dispatcher.js';
-import { renderCatalog } from './catalog.js';
+import { renderCatalog, formatPrice } from './catalog.js';
+import { renderCustomer } from './customer.js';
+import { clearCart } from './cart.js';
 
 const app = document.getElementById('app');
 const userbox = document.getElementById('userbox');
@@ -19,12 +21,13 @@ async function render() {
   if (!user) { renderLogin(); return; }
   userbox.innerHTML = `${esc(user.username)} (${esc(ROLE_NAMES[user.role] || user.role)})
     <button id="logout">Выйти</button>`;
-  document.getElementById('logout').onclick = () => { clearToken(); render(); };
+  // при выходе чистим и корзину, чтобы следующий пользователь браузера её не увидел
+  document.getElementById('logout').onclick = () => { clearToken(); clearCart(); render(); };
   try {
     if (user.role === 'CLIENT') await renderClient();
     else if (user.role === 'COURIER') await renderCourier();
     else if (user.role === 'DISPATCHER') await renderDispatcher();
-    else if (user.role === 'CUSTOMER') await renderCatalog(app, fail);
+    else if (user.role === 'CUSTOMER') await renderCustomer(app, fail);
     else app.innerHTML = '<div class="card">Для этой роли страницы пока нет.</div>';
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) { render(); return; }
@@ -94,14 +97,22 @@ function ordersTable(orders, actions) {
       <td>${statusBadge(o.status)}</td>
       <td>${esc(o.clientName)}</td>
       <td>${esc(o.deliveryAddress)}<br><small>${esc(o.recipientName)}, ${esc(o.recipientPhone)}</small></td>
-      <td>${esc(o.description)}</td>
+      <td>${orderContents(o)}</td>
       <td>${esc(o.courierName || '—')}</td>
       <td>${formatDate(o.createdAt)}</td>
       <td>${actions(o)}</td>
     </tr>`).join('');
   return `<table>
-    <tr><th>№</th><th>Статус</th><th>Заведение</th><th>Куда</th><th>Описание</th><th>Курьер</th><th>Создан</th><th></th></tr>
+    <tr><th>№</th><th>Статус</th><th>Заведение</th><th>Куда</th><th>Что везём</th><th>Курьер</th><th>Создан</th><th></th></tr>
     ${rows}</table>`;
+}
+
+// Что в заказе: позиции и сумма у заказа покупателя, описание у заказа заведения
+function orderContents(o) {
+  const items = (o.items || []).map((i) => `${esc(i.productName)} × ${i.quantity}`).join('<br>');
+  const total = o.total != null ? `<br><b>${formatPrice(o.total)}</b>` : '';
+  const comment = o.description ? `${items ? '<br>' : ''}<small>${esc(o.description)}</small>` : '';
+  return items + comment + total;
 }
 
 // Кнопки с data-action срабатывают по клику на всей странице.

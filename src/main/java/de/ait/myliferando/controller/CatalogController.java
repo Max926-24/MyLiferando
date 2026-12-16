@@ -2,6 +2,7 @@ package de.ait.myliferando.controller;
 
 import de.ait.myliferando.domain.enums.ClientType;
 import de.ait.myliferando.dto.catalog.CatalogPartnerResponse;
+import de.ait.myliferando.dto.catalog.DeliveryInfoResponse;
 import de.ait.myliferando.dto.product.ProductResponse;
 import de.ait.myliferando.service.interfaces.CatalogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +39,12 @@ public class CatalogController {
     @Operation(summary = "Одно заведение")
     public CatalogPartnerResponse getPartner(@PathVariable Long id) {
         return service.getPartner(id);
+    }
+
+    @GetMapping("/delivery")
+    @Operation(summary = "Стоимость доставки в рублях")
+    public DeliveryInfoResponse delivery() {
+        return new DeliveryInfoResponse(service.getDeliveryFee());
     }
 
     @GetMapping("/partners/{id}/products")

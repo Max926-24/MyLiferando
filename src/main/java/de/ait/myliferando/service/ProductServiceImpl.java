@@ -6,7 +6,9 @@ import de.ait.myliferando.dto.mapping.ProductMapper;
 import de.ait.myliferando.dto.product.ProductRequest;
 import de.ait.myliferando.dto.product.ProductResponse;
 import de.ait.myliferando.exceptions.types.EntityNotFoundException;
+import de.ait.myliferando.exceptions.types.InvalidStatusException;
 import de.ait.myliferando.repository.ClientRepository;
+import de.ait.myliferando.repository.OrderItemRepository;
 import de.ait.myliferando.repository.ProductRepository;
 import de.ait.myliferando.service.interfaces.ProductService;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,13 +22,16 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository repository;
     private final ProductMapper mapper;
     private final ClientRepository clientRepository;
+    private final OrderItemRepository orderItemRepository;
 
     public ProductServiceImpl(ProductRepository repository,
                               ProductMapper mapper,
-                              ClientRepository clientRepository) {
+                              ClientRepository clientRepository,
+                              OrderItemRepository orderItemRepository) {
         this.repository = repository;
         this.mapper = mapper;
         this.clientRepository = clientRepository;
+        this.orderItemRepository = orderItemRepository;
     }
 
     @Override
@@ -67,8 +72,11 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public void delete(Long id, String username) {
         Product product = findOwnProduct(id, username);
-        // Пока заказы не ссылаются на товары, удаляем насовсем.
-        // Когда появятся позиции заказа, удаление проданного товара придётся запретить (только скрыть).
+        // Проданный товар есть в старых заказах: удалить нельзя, можно только скрыть (available = false)
+        if (orderItemRepository.existsByProductId(id)) {
+            throw new InvalidStatusException("Product " + id
+                    + " has already been ordered and cannot be deleted; set available = false instead");
+        }
         repository.delete(product);
     }
 

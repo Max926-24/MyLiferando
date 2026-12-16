@@ -68,8 +68,10 @@ public class OrderServiceImpl implements OrderService {
             orders = orderRepository.findByClientUserUsername(username);
         } else if (caller.getRole().equals(Role.COURIER)) {
             orders = orderRepository.findByCourierUserUsername(username);
+        } else if (caller.getRole().equals(Role.CUSTOMER)) {
+            orders = orderRepository.findByCustomerUsernameOrderByCreatedAtDesc(username);
         } else {
-            // Остальные роли (покупатель) своих заказов в этой таблице пока не имеют
+            // Роль без своего правила заказов не видит
             orders = List.of();
         }
         return orders
@@ -96,6 +98,8 @@ public class OrderServiceImpl implements OrderService {
                         + " is not assigned to you");
             }
             checkCourierOwnsOrder(order, username);
+        } else if (caller.getRole().equals(Role.CUSTOMER)) {
+            checkCustomerOwnsOrder(order, username);
         } else {
             throw new AccessDeniedException("Order " + orderId + " is not yours");
         }
@@ -173,7 +177,18 @@ public class OrderServiceImpl implements OrderService {
             throw new InvalidStatusException("Order: " + orderId + " cannot be cancelled in status: "
                     + order.getStatus());
         }
-        checkIsOwnClient(order.getClient(), username);
+        User caller = userRepository.findByUsername(username).orElseThrow(()
+                -> new EntityNotFoundException("Username " + username + " not found"));
+        if (caller.getRole().equals(Role.CUSTOMER)) {
+            // Покупатель отменяет только свой заказ и только пока курьер не назначен
+            checkCustomerOwnsOrder(order, username);
+            if (order.getStatus() != OrderStatus.CREATED) {
+                throw new InvalidStatusException("Order: " + orderId
+                        + " can be cancelled by the customer only before a courier is assigned");
+            }
+        } else {
+            checkIsOwnClient(order.getClient(), username);
+        }
 
         order.setStatus(OrderStatus.CANCELLED);
         Courier courier = order.getCourier();
@@ -191,6 +206,13 @@ public class OrderServiceImpl implements OrderService {
         if (courierUser == null || !courierUser.getUsername().equals(username)) {
             throw new AccessDeniedException(
                     "Order " + order.getId() + " is assigned to another courier");
+        }
+    }
+
+    private void checkCustomerOwnsOrder(Order order, String username) {
+        User customer = order.getCustomer();
+        if (customer == null || !customer.getUsername().equals(username)) {
+            throw new AccessDeniedException("Order " + order.getId() + " is not yours");
         }
     }
 

@@ -575,19 +575,23 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void findAll_whenCustomer_returnsEmptyList() {
+    void findAll_whenCustomer_returnsOwnOrders() {
         String username = "customer1";
         User caller = new User();
         caller.setRole(Role.CUSTOMER);
+        Order order = new Order();
+        order.setId(7L);
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(caller));
+        when(orderRepository.findByCustomerUsernameOrderByCreatedAtDesc(username))
+                .thenReturn(List.of(order));
 
         List<OrderResponse> result = service.findAll(username);
-        assertThat(result).isEmpty();
+        assertThat(result).extracting(OrderResponse::getId).containsExactly(7L);
         verify(orderRepository, never()).findAll();
     }
 
     @Test
-    void getById_whenCustomer_throwsException() {
+    void getById_whenCustomerIsNotOwner_throwsException() {
         String username = "customer1";
         User caller = new User();
         caller.setUsername(username);
@@ -600,6 +604,65 @@ class OrderServiceImplTest {
 
         assertThatThrownBy(() -> service.getById(1L, username))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    private User customer(String username) {
+        User user = new User();
+        user.setUsername(username);
+        user.setRole(Role.CUSTOMER);
+        return user;
+    }
+
+    private Order customerOrder(User owner, OrderStatus status) {
+        Order order = new Order();
+        order.setId(1L);
+        order.setCustomer(owner);
+        order.setStatus(status);
+        return order;
+    }
+
+    @Test
+    void getById_whenOwnCustomer_returnsOrder() {
+        User owner = customer("customer1");
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(customerOrder(owner, OrderStatus.CREATED)));
+        when(userRepository.findByUsername("customer1")).thenReturn(Optional.of(owner));
+
+        assertThat(service.getById(1L, "customer1").getId()).isEqualTo(1L);
+    }
+
+    @Test
+    void cancel_whenOwnCustomerAndCreated_cancels() {
+        User owner = customer("customer1");
+        Order order = customerOrder(owner, OrderStatus.CREATED);
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(userRepository.findByUsername("customer1")).thenReturn(Optional.of(owner));
+
+        OrderResponse result = service.cancel(1L, "customer1");
+        assertThat(result.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(orderRepository).save(order);
+    }
+
+    @Test
+    void cancel_whenCustomerAndCourierAssigned_throwsException() {
+        User owner = customer("customer1");
+        Order order = customerOrder(owner, OrderStatus.ASSIGNED);
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(userRepository.findByUsername("customer1")).thenReturn(Optional.of(owner));
+
+        assertThatThrownBy(() -> service.cancel(1L, "customer1"))
+                .isInstanceOf(InvalidStatusException.class);
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void cancel_whenAnotherCustomer_throwsException() {
+        Order order = customerOrder(customer("customer1"), OrderStatus.CREATED);
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(userRepository.findByUsername("customer2")).thenReturn(Optional.of(customer("customer2")));
+
+        assertThatThrownBy(() -> service.cancel(1L, "customer2"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(orderRepository, never()).save(any());
     }
 
 }

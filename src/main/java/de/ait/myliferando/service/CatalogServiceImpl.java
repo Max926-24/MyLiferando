@@ -1,5 +1,6 @@
 package de.ait.myliferando.service;
 
+import de.ait.myliferando.config.DeliverySettings;
 import de.ait.myliferando.domain.Client;
 import de.ait.myliferando.domain.enums.ClientType;
 import de.ait.myliferando.dto.catalog.CatalogPartnerResponse;
@@ -12,6 +13,7 @@ import de.ait.myliferando.repository.ProductRepository;
 import de.ait.myliferando.service.interfaces.CatalogService;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -21,15 +23,23 @@ public class CatalogServiceImpl implements CatalogService {
     private final ProductRepository productRepository;
     private final ClientMapper clientMapper;
     private final ProductMapper productMapper;
+    private final DeliverySettings deliverySettings;
 
     public CatalogServiceImpl(ClientRepository clientRepository,
                               ProductRepository productRepository,
                               ClientMapper clientMapper,
-                              ProductMapper productMapper) {
+                              ProductMapper productMapper,
+                              DeliverySettings deliverySettings) {
         this.clientRepository = clientRepository;
         this.productRepository = productRepository;
         this.clientMapper = clientMapper;
         this.productMapper = productMapper;
+        this.deliverySettings = deliverySettings;
+    }
+
+    @Override
+    public BigDecimal getDeliveryFee() {
+        return deliverySettings.getFee();
     }
 
     @Override

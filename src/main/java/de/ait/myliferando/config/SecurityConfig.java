@@ -67,7 +67,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/orders/*/pick-up", "/orders/*/deliver")
                 .hasRole("COURIER")
                 .requestMatchers(HttpMethod.PATCH, "/orders/*/cancel")
-                .hasAnyRole("CLIENT", "DISPATCHER")
+                .hasAnyRole("CLIENT", "DISPATCHER", "CUSTOMER")
                 .requestMatchers(HttpMethod.PATCH,
                         "/couriers/*/start-shift", "/couriers/*/end-shift")
                 .hasRole("COURIER")
@@ -97,9 +97,11 @@ public class SecurityConfig {
                 .hasRole("DISPATCHER")
                 .requestMatchers(HttpMethod.POST, "/orders")
                 .hasAnyRole("CLIENT", "DISPATCHER")
-                // Заказы-доставки видят только участники доставки; покупатель (CUSTOMER) пока нет
+                .requestMatchers(HttpMethod.POST, "/orders/checkout")
+                .hasRole("CUSTOMER")
+                // Свои заказы видит каждый участник; что именно «своё», решает OrderService
                 .requestMatchers(HttpMethod.GET, "/orders", "/orders/*")
-                .hasAnyRole("CLIENT", "COURIER", "DISPATCHER")
+                .hasAnyRole("CLIENT", "COURIER", "DISPATCHER", "CUSTOMER")
                 .requestMatchers(HttpMethod.POST, "/users")
                 .hasRole("DISPATCHER")
                 .requestMatchers("/products", "/products/*")

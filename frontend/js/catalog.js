@@ -1,5 +1,6 @@
-// Каталог для покупателя: список заведений и меню одного заведения.
+// Каталог: список заведений и меню одного заведения.
 // Сервер отдаёт каталог без входа, поэтому страница работает и для гостя.
+// Покупателю (options.onAdd задан) у товаров видна кнопка «В корзину».
 import { api } from './api.js';
 import { esc, CLIENT_TYPE_OPTIONS, label } from './ui.js';
 
@@ -10,8 +11,9 @@ export function formatPrice(price) {
   return Number(price).toLocaleString('ru-RU', { style: 'currency', currency: 'RUB' });
 }
 
-// container - куда рисовать; onError - что делать с ошибкой сервера.
-export async function renderCatalog(container, onError) {
+// container - куда рисовать; onError - что делать с ошибкой сервера;
+// options.onAdd(partner, product) - добавить товар в корзину (только для покупателя).
+export async function renderCatalog(container, onError, options = {}) {
   let type = '';
 
   async function showPartners() {
@@ -46,23 +48,30 @@ export async function renderCatalog(container, onError) {
       if (!sections.has(name)) sections.set(name, []);
       sections.get(name).push(p);
     }
+    const addButton = (p) => options.onAdd
+      ? `<button data-add="${p.id}">В корзину</button>` : '';
     const html = [...sections].map(([name, items]) => `
       <h3>${esc(name)}</h3>
       <table>${items.map((p) => `
         <tr>
           <td><b>${esc(p.name)}</b><br><small>${esc(p.description)}</small></td>
           <td class="price">${formatPrice(p.price)}</td>
+          <td class="add">${addButton(p)}</td>
         </tr>`).join('')}
       </table>`).join('');
+    const hint = options.onAdd ? '' : '<p><small>Чтобы заказать, войдите или зарегистрируйтесь как покупатель.</small></p>';
     container.innerHTML = `
       <div class="card">
         <button class="secondary" id="catalog-back">← Все заведения</button>
         <h2>${esc(partner.name)}</h2>
         <p><small>${esc(label(CLIENT_TYPE_OPTIONS, partner.clientType))} · ${esc(partner.address)}</small></p>
         ${html}
-        <p><small>Корзина и оформление заказа появятся на следующем шаге.</small></p>
+        ${hint}
       </div>`;
     document.getElementById('catalog-back').onclick = () => run(showPartners);
+    container.querySelectorAll('[data-add]').forEach((b) => {
+      b.onclick = () => options.onAdd(partner, products.find((p) => String(p.id) === b.dataset.add));
+    });
   }
 
   async function run(step) {

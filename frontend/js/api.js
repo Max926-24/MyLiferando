@@ -70,6 +70,9 @@ export const api = {
   catalogPartners: (type) => request('GET', '/catalog/partners' + (type ? `?type=${encodeURIComponent(type)}` : '')),
   catalogPartner: (id) => request('GET', `/catalog/partners/${id}`),
   catalogMenu: (id) => request('GET', `/catalog/partners/${id}/products`),
+  deliveryInfo: () => request('GET', '/catalog/delivery'),
+  // покупатель: оформить заказ из корзины
+  checkout: (body) => request('POST', '/orders/checkout', body),
   startShift: (id) => request('PATCH', `/couriers/${id}/start-shift`),
   endShift: (id) => request('PATCH', `/couriers/${id}/end-shift`),
 };

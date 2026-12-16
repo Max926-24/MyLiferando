@@ -2,7 +2,10 @@ package de.ait.myliferando.dto.order;
 
 import de.ait.myliferando.domain.enums.OrderStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class OrderResponse {
 
@@ -18,8 +21,54 @@ public class OrderResponse {
     private String courierName;
     private LocalDateTime createdAt;
     private LocalDateTime deliveredAt;
+    // Заказ покупателя: позиции и суммы. У заказов, оформленных заведением, пусто
+    private Long customerId;
+    private List<OrderItemResponse> items = new ArrayList<>();
+    private BigDecimal itemsTotal;
+    private BigDecimal deliveryFee;
+    private BigDecimal total;
 
     public OrderResponse() {
+    }
+
+    public Long getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(Long customerId) {
+        this.customerId = customerId;
+    }
+
+    public List<OrderItemResponse> getItems() {
+        return items;
+    }
+
+    public void setItems(List<OrderItemResponse> items) {
+        this.items = items;
+    }
+
+    public BigDecimal getItemsTotal() {
+        return itemsTotal;
+    }
+
+    public void setItemsTotal(BigDecimal itemsTotal) {
+        this.itemsTotal = itemsTotal;
+    }
+
+    public BigDecimal getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void setDeliveryFee(BigDecimal deliveryFee) {
+        this.deliveryFee = deliveryFee;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public void setTotal(BigDecimal total) {
+        this.total = total;
     }
 
     public Long getId() {

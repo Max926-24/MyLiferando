@@ -21,6 +21,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByCourierUserUsername(String username);
 
+    // «Мои заказы» покупателя, новые сверху
+    List<Order> findByCustomerUsernameOrderByCreatedAtDesc(String username);
+
     boolean existsByCourierId(Long courierId);
 
     boolean existsByClientId(Long clientId);
